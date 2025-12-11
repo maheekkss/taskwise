@@ -5,7 +5,7 @@ import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, serverTimesta
 import { z } from 'zod';
 import { getFirestore } from 'firebase/firestore';
 import type { TaskPriority, TaskStatus } from '@/types/task';
-import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { initializeFirebase } from '@/firebase';
 
 
@@ -35,7 +35,8 @@ export async function addTask(formData: {
   try {
     const { taskName, deadline, status, priority, userId } = validatedFields.data;
     const { firestore } = initializeFirebase();
-    await addDoc(collection(firestore, 'users', userId, 'tasks'), {
+    
+    addDocumentNonBlocking(collection(firestore, 'users', userId, 'tasks'), {
       taskName,
       deadline: Timestamp.fromDate(deadline),
       status,
@@ -43,9 +44,15 @@ export async function addTask(formData: {
       userId,
       createdAt: serverTimestamp(),
     });
+
     revalidatePath('/');
     return { success: true };
   } catch (error) {
+    console.error("Error in addTask:", error);
+    // This will now catch other errors, but permission errors are handled by non-blocking function
+    if (error instanceof Error) {
+        return { error: error.message };
+    }
     return { error: 'Failed to create task.' };
   }
 }
