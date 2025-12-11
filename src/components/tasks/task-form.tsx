@@ -44,12 +44,13 @@ export function TaskForm({ task }: TaskFormProps) {
   const [isPending, startTransition] = useTransition();
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiReasoning, setAiReasoning] = useState('');
+  const [defaultDate] = useState(() => new Date());
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       taskName: task?.taskName || '',
-      deadline: task?.deadline || new Date(),
+      deadline: task?.deadline || defaultDate,
       status: task?.status || 'todo',
       priority: task?.priority || 'medium',
     },
