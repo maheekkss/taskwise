@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "login-hero",
+      "description": "A person organizing tasks on a digital board.",
+      "imageUrl": "https://images.unsplash.com/photo-1585693907431-69d82bdced6f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxvcmdhbml6YXRpb24lMjBwcm9kdWN0aXZpdHl8ZW58MHx8fHwxNzY1NDQxMDI5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "organization productivity"
+    }
+  ]
 }
