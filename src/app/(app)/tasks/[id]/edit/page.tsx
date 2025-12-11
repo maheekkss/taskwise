@@ -1,32 +1,96 @@
+'use client'
+
 import Link from 'next/link';
-import { doc, getDoc } from 'firebase/firestore';
-import { notFound } from 'next/navigation';
+import { doc, getDoc, getFirestore } from 'firebase/firestore';
+import { notFound, useRouter } from 'next/navigation';
 import { ChevronLeft, AlertTriangle } from 'lucide-react';
-import { db } from '@/lib/firebase';
+import { initializeFirebase, useUser } from '@/firebase';
 import type { Task } from '@/types/task';
 import { Button } from '@/components/ui/button';
 import { TaskForm } from '@/components/tasks/task-form';
+import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
-async function getTask(id: string): Promise<Task | null> {
-  const taskDoc = await getDoc(doc(db, 'tasks', id));
-  if (!taskDoc.exists()) {
-    return null;
+type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date };
+
+export default function EditTaskPage({ params }: { params: { id: string } }) {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const [task, setTask] = useState<TaskWithDate | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isUserLoading) return;
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+
+    const fetchTask = async () => {
+      try {
+        const { firestore } = initializeFirebase();
+        const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', params.id);
+        const taskDoc = await getDoc(taskDocRef);
+
+        if (!taskDoc.exists()) {
+          notFound();
+          return;
+        }
+        
+        const taskData = { id: taskDoc.id, ...taskDoc.data() } as Task;
+        const taskWithDate = {
+          ...taskData,
+          deadline: taskData.deadline.toDate(),
+        };
+        setTask(taskWithDate);
+      } catch (e) {
+        console.error(e);
+        setError("Failed to load task.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchTask();
+
+  }, [user, isUserLoading, params.id, router]);
+
+  if (loading || isUserLoading) {
+     return (
+       <div className="container py-8">
+        <div className="flex items-center mb-8">
+          <Skeleton className="h-10 w-10 mr-4" />
+          <div className='space-y-2'>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+        </div>
+         <div className="max-w-3xl mx-auto space-y-6">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+            <div className="grid grid-cols-2 gap-6">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+         </div>
+       </div>
+     );
   }
-  return { id: taskDoc.id, ...taskDoc.data() } as Task;
-}
 
-export default async function EditTaskPage({ params }: { params: { id: string } }) {
-  const task = await getTask(params.id);
+  if (error) {
+    return (
+       <div className="container py-8 text-center">
+        <AlertTriangle className="mx-auto h-12 w-12 text-destructive" />
+        <h3 className="mt-4 text-lg font-semibold text-destructive">Error</h3>
+        <p>{error}</p>
+      </div>
+    )
+  }
 
   if (!task) {
     notFound();
   }
-  
-  // Convert Firestore Timestamp to JS Date for the form
-  const taskWithDate = {
-    ...task,
-    deadline: task.deadline.toDate(),
-  };
 
   return (
     <div className="container py-8">
@@ -41,7 +105,7 @@ export default async function EditTaskPage({ params }: { params: { id: string } 
           <p className="text-muted-foreground">Update the details of your task.</p>
         </div>
       </div>
-      <TaskForm task={taskWithDate} />
+      <TaskForm task={task} />
     </div>
   );
 }

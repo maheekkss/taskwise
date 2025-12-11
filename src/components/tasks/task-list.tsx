@@ -1,9 +1,7 @@
 'use client';
 
-import { useCollection } from 'react-firebase-hooks/firestore';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
-import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import type { Task } from '@/types/task';
 import { TaskItem } from './task-item';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,12 +9,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AlertTriangle, FileText } from 'lucide-react';
 
 export function TaskList() {
-  const { user } = useAuth();
+  const { user } = useUser();
+  const firestore = useFirestore();
   
-  const tasksCollection = collection(db, 'tasks');
-  const tasksQuery = user ? query(tasksCollection, where('userId', '==', user.uid), orderBy('deadline', 'asc')) : null;
+  const tasksQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'tasks'),
+      orderBy('deadline', 'asc')
+    );
+  }, [firestore, user]);
 
-  const [tasksSnapshot, loading, error] = useCollection(tasksQuery);
+
+  const { data: tasks, isLoading: loading, error } = useCollection<Task>(tasksQuery);
 
   if (loading) {
     return (
@@ -49,7 +54,7 @@ export function TaskList() {
     );
   }
 
-  if (!tasksSnapshot || tasksSnapshot.empty) {
+  if (!tasks || tasks.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-12 text-center">
         <FileText className="mx-auto h-12 w-12 text-muted-foreground" />
@@ -60,8 +65,6 @@ export function TaskList() {
       </div>
     );
   }
-
-  const tasks = tasksSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

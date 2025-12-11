@@ -2,7 +2,7 @@
 
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { auth } from '@/lib/firebase';
+import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 
@@ -38,6 +38,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 export function GoogleLoginButton() {
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
 
   const handleSignIn = async () => {
     const provider = new GoogleAuthProvider();

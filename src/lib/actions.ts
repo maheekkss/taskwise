@@ -3,8 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, serverTimestamp } from 'firebase/firestore';
 import { z } from 'zod';
-import { db } from '@/lib/firebase';
+import { getFirestore } from 'firebase/firestore';
 import type { TaskPriority, TaskStatus } from '@/types/task';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { initializeFirebase } from '@/firebase';
+
 
 const taskSchema = z.object({
   taskName: z.string().min(1, 'Task name is required.'),
@@ -31,7 +34,8 @@ export async function addTask(formData: {
   
   try {
     const { taskName, deadline, status, priority, userId } = validatedFields.data;
-    await addDoc(collection(db, 'tasks'), {
+    const { firestore } = initializeFirebase();
+    await addDoc(collection(firestore, 'users', userId, 'tasks'), {
       taskName,
       deadline: Timestamp.fromDate(deadline),
       status,
@@ -62,8 +66,9 @@ export async function updateTask(id: string, formData: {
   }
 
   try {
-    const { taskName, deadline, status, priority } = validatedFields.data;
-    const taskRef = doc(db, 'tasks', id);
+    const { taskName, deadline, status, priority, userId } = validatedFields.data;
+    const { firestore } = initializeFirebase();
+    const taskRef = doc(firestore, 'users', userId, 'tasks', id);
     await updateDoc(taskRef, {
       taskName,
       deadline: Timestamp.fromDate(deadline),
@@ -78,9 +83,10 @@ export async function updateTask(id: string, formData: {
   }
 }
 
-export async function deleteTask(id: string) {
+export async function deleteTask(userId: string, taskId: string) {
   try {
-    await deleteDoc(doc(db, 'tasks', id));
+    const { firestore } = initializeFirebase();
+    deleteDocumentNonBlocking(doc(firestore, 'users', userId, 'tasks', taskId));
     revalidatePath('/');
     return { success: true };
   } catch (error) {

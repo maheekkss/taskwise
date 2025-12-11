@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { useUser } from '@/firebase';
 
 interface DeleteTaskDialogProps {
   taskId: string;
@@ -24,10 +25,19 @@ interface DeleteTaskDialogProps {
 export function DeleteTaskDialog({ taskId, children }: DeleteTaskDialogProps) {
   const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = () => {
+    if (!user) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Error',
+            description: 'You must be logged in to delete a task.',
+        });
+        return;
+    }
     startTransition(async () => {
-      const result = await deleteTask(taskId);
+      const result = await deleteTask(user.uid, taskId);
       if (result?.error) {
         toast({
           variant: 'destructive',

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { CalendarIcon, Lightbulb, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,6 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { addTask, updateTask } from '@/lib/actions';
@@ -22,7 +21,6 @@ import { suggestDeadline } from '@/ai/flows/ai-suggest-deadline';
 import { useState, useTransition } from 'react';
 import type { Task, TaskPriority, TaskStatus } from '@/types/task';
 import { collection, getDocs, query, where, limit, orderBy } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 
 
 type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date };
@@ -41,7 +39,8 @@ const formSchema = z.object({
 export function TaskForm({ task }: TaskFormProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [isPending, startTransition] = useTransition();
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiReasoning, setAiReasoning] = useState('');
@@ -92,8 +91,7 @@ export function TaskForm({ task }: TaskFormProps) {
 
     try {
       const q = query(
-        collection(db, 'tasks'),
-        where('userId', '==', user.uid),
+        collection(firestore, 'users', user.uid, 'tasks'),
         where('status', '==', 'done'),
         orderBy('deadline', 'desc'),
         limit(5)
