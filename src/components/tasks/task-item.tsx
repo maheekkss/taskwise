@@ -1,6 +1,7 @@
+
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { Edit, Trash2, Calendar, Circle, CircleDot, CheckCircle } from 'lucide-react';
+import { Edit, Trash2, Calendar } from 'lucide-react';
 import type { Task } from '@/types/task';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ interface TaskItemProps {
 }
 
 export function TaskItem({ task }: TaskItemProps) {
+  // Convert Firestore Timestamp to JavaScript Date object
   const deadlineDate = task.deadline.toDate();
 
   return (
