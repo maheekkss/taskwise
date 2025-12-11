@@ -1,0 +1,132 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Core Philosophy: This ruleset enforces a strict user-ownership model where
+     * all user-generated content (like tasks) is stored in a private subcollection
+     * under that user's own document. This ensures that a user can only ever
+     * access their own data.
+     *
+     * Data Structure: Data is organized hierarchically. A top-level 'users'
+     * collection holds user profile documents. Each user document then contains a
+     * 'tasks' subcollection for that specific user's tasks.
+     *   - /users/{userId}
+     *   - /users/{userId}/tasks/{taskId}
+     *
+     * Key Security Decisions:
+     * - User Listing Disabled: To protect user privacy and prevent data mining,
+     *   listing or querying the top-level '/users' collection is explicitly disallowed.
+     * - Path-Based Security: All security rules for subcollections rely on the
+     *   '{userId}' from the document path, making authorization checks simple,
+     *   fast, and impossible to bypass.
+     * - Relational Integrity: On document creation, rules validate that key ID
+     *   fields within the document data (e.g., 'userId' in a task) match the IDs
+     *   in the document path, ensuring data consistency. These IDs are then
+     *   enforced as immutable on update.
+     *
+     * Denormalization for Authorization: The Task entity contains a denormalized
+     * 'userId' field. This allows security rules on '/users/{userId}/tasks/{taskId}'
+     * to validate ownership without needing a slow and costly `get()` call to a
+     * parent document, improving performance and simplifying the rules.
+     *
+     * Structural Segregation: User-private data (tasks) is segregated into a
+     * subcollection under the user's document. This is more secure and performant
+     * than storing all tasks in one collection and filtering with a 'userId' field,
+     * especially for list operations.
+     */
+
+    // --------------------------------------------------------------------------
+    // Helper Functions
+    // --------------------------------------------------------------------------
+
+    /**
+     * Returns true if the user is signed in.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Returns true if the requesting user's UID matches the provided userId.
+     * This is the core function for verifying document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Returns true if the user is the owner AND the document already exists.
+     * Used for safe update and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the user document's internal `id` field matches the
+     * document ID from the path on creation.
+     */
+    function isUserDataValidForCreate(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Validates that the user document's internal `id` is immutable on update.
+     */
+    function isUserDataValidForUpdate() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates that the task's internal `userId` field matches the owner's
+     * UID from the path on creation.
+     */
+    function isTaskDataValidForCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Validates that the task's internal `userId` is immutable on update.
+     */
+    function isTaskDataValidForUpdate() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+
+    // --------------------------------------------------------------------------
+    // Collection Rules
+    // --------------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own user profile document.
+     * @deny (list) Any user, authenticated or not, attempting to list all user profiles.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isUserDataValidForCreate(userId);
+      allow update: if isExistingOwner(userId) && isUserDataValidForUpdate();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to tasks within a user's private subcollection.
+     * @path /users/{userId}/tasks/{taskId}
+     * @allow (create) An authenticated user creating a task in their own tasks subcollection.
+     * @deny (get) A user trying to read a task from another user's subcollection.
+     * @principle Enforces document ownership for all operations based on the document path.
+     */
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isTaskDataValidForCreate(userId);
+      allow update: if isExistingOwner(userId) && isTaskDataValidForUpdate();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

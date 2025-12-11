@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task in the to-do list application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
+        "taskName": {
+          "type": "string",
+          "description": "The name or title of the task."
+        },
+        "deadline": {
+          "type": "string",
+          "description": "The deadline for the task, represented as a date string.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the task (e.g., 'pending', 'in progress', 'completed').",
+          "format": "enum"
+        },
+        "priority": {
+          "type": "string",
+          "description": "The priority of the task (e.g., 'low', 'medium', 'high').",
+          "format": "enum"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Task). The ID of the user who owns the task."
+        }
+      },
+      "required": [
+        "id",
+        "taskName",
+        "deadline",
+        "status",
+        "priority",
+        "userId"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TaskWise application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "The Google ID of the user, obtained from Google Login."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's display name."
+        }
+      },
+      "required": [
+        "id",
+        "googleId",
+        "email",
+        "name"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection for storing user profiles.  This path stores user-specific information.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Subcollection for storing tasks owned by a specific user. This structure enables straightforward, path-based security rules based on the `userId`. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the tasks."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier for the task."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be simple and secure, focusing on path-based ownership for user tasks to guarantee data isolation and straightforward security rules. The design avoids complex authorization logic (no `get()` calls in rules) by leveraging the hierarchical path structure. It supports the required QAPs by ensuring tasks are scoped to individual users, thus preventing unauthorized data access.\n\nAll documents in a collection share the same security requirements due to structural segregation, simplifying rules and making them easier to debug. Access modeling is consistent, using path-based ownership for private user data (`/users/{userId}/tasks/{taskId}`)."
+  }
+}
