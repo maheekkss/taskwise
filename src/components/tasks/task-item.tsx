@@ -1,50 +1,63 @@
+'use client';
 
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { Edit, Trash2, Calendar } from 'lucide-react';
-import type { Task } from '@/types/task';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Calendar, Pencil } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { TaskStatusBadge } from './task-status-badge';
 import { TaskPriorityIcon } from './task-priority-icon';
 import { DeleteTaskDialog } from './delete-task-dialog';
+import type { Task } from '@/types/task';
 
 interface TaskItemProps {
   task: Task;
 }
 
 export function TaskItem({ task }: TaskItemProps) {
-  // Convert Firestore Timestamp to JavaScript Date object
-  const deadlineDate = task.deadline.toDate();
+  // Mencegah error jika deadline null/undefined
+  if (!task) return null;
+
+  // Konversi deadline dari Firestore Timestamp ke Date object
+  // (Menggunakan pengecekan aman)
+  const deadlineDate = task.deadline && typeof task.deadline.toDate === 'function' 
+    ? task.deadline.toDate() 
+    : new Date(task.deadline || Date.now());
 
   return (
-    <Card className="flex flex-col transition-shadow duration-300 hover:shadow-lg">
-      <CardHeader>
-        <div className="flex justify-between items-start gap-2">
-            <CardTitle className="text-lg font-semibold font-headline">{task.taskName}</CardTitle>
-            <TaskPriorityIcon priority={task.priority} />
+    <Card className="flex flex-col h-full">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-lg font-semibold leading-none truncate">
+            {task.taskName}
+          </CardTitle>
+          <TaskPriorityIcon priority={task.priority} />
         </div>
-        <CardDescription className="flex items-center gap-2 text-sm text-muted-foreground pt-1">
-          <Calendar className="h-4 w-4" />
-          <span>Due by {format(deadlineDate, 'MMMM d, yyyy')}</span>
-        </CardDescription>
       </CardHeader>
-      <CardContent className="flex-grow">
-        <TaskStatusBadge status={task.status} />
+      
+      <CardContent className="flex-1 pb-3 space-y-4">
+        <div className="flex items-center justify-between">
+          <TaskStatusBadge status={task.status} />
+          
+          <div className="flex items-center text-xs text-muted-foreground">
+            <Calendar className="mr-1 h-3 w-3" />
+            <span>{format(deadlineDate, 'MMM d, yyyy')}</span>
+          </div>
+        </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="ghost" size="icon" asChild>
+
+      <CardFooter className="pt-0 flex items-center justify-end gap-2">
+        {/* Tombol Edit */}
+        <Button variant="ghost" size="icon" asChild className="h-8 w-8">
           <Link href={`/tasks/${task.id}/edit`}>
-            <Edit className="h-4 w-4" />
-            <span className="sr-only">Edit Task</span>
+            <Pencil className="h-4 w-4" />
+            <span className="sr-only">Edit</span>
           </Link>
         </Button>
-        <DeleteTaskDialog taskId={task.id}>
-            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                <Trash2 className="h-4 w-4" />
-                <span className="sr-only">Delete Task</span>
-            </Button>
-        </DeleteTaskDialog>
+
+        {/* Tombol Delete */}
+        <DeleteTaskDialog task={task} />
       </CardFooter>
     </Card>
   );

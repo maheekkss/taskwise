@@ -1,10 +1,10 @@
 'use client';
 
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import type { Task } from '@/types/task';
-import { TaskItem } from './task-item';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { TaskItem } from './task-item'; // Pastikan ini mengarah ke file task-item yang baru diperbaiki
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertTriangle, FileText } from 'lucide-react';
 
@@ -20,12 +20,11 @@ export function TaskList() {
     );
   }, [firestore, user]);
 
-
   const { data: tasks, isLoading: loading, error } = useCollection<Task>(tasksQuery);
 
   if (loading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {[...Array(3)].map((_, i) => (
           <Card key={i}>
             <CardHeader>

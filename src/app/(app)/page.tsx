@@ -19,6 +19,7 @@ export default function DashboardPage() {
         </Button>
       </div>
       
+      {/* Sekarang TaskList sudah aman dipanggil */}
       <TaskList />
     </div>
   );
