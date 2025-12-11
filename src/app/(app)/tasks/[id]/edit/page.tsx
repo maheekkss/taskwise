@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link';
-import { doc, getDoc, getFirestore } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { notFound, useRouter } from 'next/navigation';
 import { ChevronLeft, AlertTriangle } from 'lucide-react';
-import { initializeFirebase, useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import type { Task } from '@/types/task';
 import { Button } from '@/components/ui/button';
 import { TaskForm } from '@/components/tasks/task-form';
@@ -15,6 +15,7 @@ type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date };
 
 export default function EditTaskPage({ params }: { params: { id: string } }) {
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
   const [task, setTask] = useState<TaskWithDate | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +30,6 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
 
     const fetchTask = async () => {
       try {
-        const { firestore } = initializeFirebase();
         const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', params.id);
         const taskDoc = await getDoc(taskDocRef);
 
@@ -54,7 +54,7 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
     
     fetchTask();
 
-  }, [user, isUserLoading, params.id, router]);
+  }, [user, isUserLoading, params.id, router, firestore]);
 
   if (loading || isUserLoading) {
      return (

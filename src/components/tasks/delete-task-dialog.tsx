@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 
 interface DeleteTaskDialogProps {
   taskId: string;
@@ -26,6 +26,7 @@ export function DeleteTaskDialog({ taskId, children }: DeleteTaskDialogProps) {
   const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
   const { user } = useUser();
+  const firestore = useFirestore();
 
   const handleDelete = () => {
     if (!user) {
@@ -37,7 +38,7 @@ export function DeleteTaskDialog({ taskId, children }: DeleteTaskDialogProps) {
         return;
     }
     startTransition(async () => {
-      const result = await deleteTask(user.uid, taskId);
+      const result = await deleteTask(firestore, user.uid, taskId);
       if (result?.error) {
         toast({
           variant: 'destructive',

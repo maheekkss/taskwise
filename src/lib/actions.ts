@@ -1,13 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, Timestamp, serverTimestamp, Firestore } from 'firebase/firestore';
 import { z } from 'zod';
-import { getFirestore } from 'firebase/firestore';
 import type { TaskPriority, TaskStatus } from '@/types/task';
-import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { initializeFirebase } from '@/firebase';
-
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const taskSchema = z.object({
   taskName: z.string().min(1, 'Task name is required.'),
@@ -17,13 +14,16 @@ const taskSchema = z.object({
   userId: z.string(),
 });
 
-export async function addTask(formData: {
-  taskName: string;
-  deadline: Date;
-  status: TaskStatus;
-  priority: TaskPriority;
-  userId: string;
-}) {
+export async function addTask(
+  firestore: Firestore,
+  formData: {
+    taskName: string;
+    deadline: Date;
+    status: TaskStatus;
+    priority: TaskPriority;
+    userId: string;
+  }
+) {
   const validatedFields = taskSchema.safeParse(formData);
 
   if (!validatedFields.success) {
@@ -34,9 +34,8 @@ export async function addTask(formData: {
   
   try {
     const { taskName, deadline, status, priority, userId } = validatedFields.data;
-    const { firestore } = initializeFirebase();
     
-    addDocumentNonBlocking(collection(firestore, 'users', userId, 'tasks'), {
+    addDocumentNonBlocking(firestore, collection(firestore, 'users', userId, 'tasks'), {
       taskName,
       deadline: Timestamp.fromDate(deadline),
       status,
@@ -49,7 +48,6 @@ export async function addTask(formData: {
     return { success: true };
   } catch (error) {
     console.error("Error in addTask:", error);
-    // This will now catch other errors, but permission errors are handled by non-blocking function
     if (error instanceof Error) {
         return { error: error.message };
     }
@@ -57,13 +55,17 @@ export async function addTask(formData: {
   }
 }
 
-export async function updateTask(id: string, formData: {
-  taskName: string;
-  deadline: Date;
-  status: TaskStatus;
-  priority: TaskPriority;
-  userId: string;
-}) {
+export async function updateTask(
+  firestore: Firestore,
+  id: string, 
+  formData: {
+    taskName: string;
+    deadline: Date;
+    status: TaskStatus;
+    priority: TaskPriority;
+    userId: string;
+  }
+) {
   const validatedFields = taskSchema.safeParse(formData);
 
   if (!validatedFields.success) {
@@ -74,14 +76,15 @@ export async function updateTask(id: string, formData: {
 
   try {
     const { taskName, deadline, status, priority, userId } = validatedFields.data;
-    const { firestore } = initializeFirebase();
     const taskRef = doc(firestore, 'users', userId, 'tasks', id);
-    await updateDoc(taskRef, {
+    
+    updateDocumentNonBlocking(firestore, taskRef, {
       taskName,
       deadline: Timestamp.fromDate(deadline),
       status,
       priority,
     });
+
     revalidatePath('/');
     revalidatePath(`/tasks/${id}/edit`);
     return { success: true };
@@ -90,10 +93,9 @@ export async function updateTask(id: string, formData: {
   }
 }
 
-export async function deleteTask(userId: string, taskId: string) {
+export async function deleteTask(firestore: Firestore, userId: string, taskId: string) {
   try {
-    const { firestore } = initializeFirebase();
-    deleteDocumentNonBlocking(doc(firestore, 'users', userId, 'tasks', taskId));
+    deleteDocumentNonBlocking(firestore, doc(firestore, 'users', userId, 'tasks', taskId));
     revalidatePath('/');
     return { success: true };
   } catch (error) {

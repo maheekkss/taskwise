@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { addTask, updateTask } from '@/lib/actions';
 import { suggestDeadline } from '@/ai/flows/ai-suggest-deadline';
 import { useState, useTransition } from 'react';
-import type { Task, TaskPriority, TaskStatus } from '@/types/task';
+import type { Task } from '@/types/task';
 import { collection, getDocs, query, where, limit, orderBy } from 'firebase/firestore';
 
 
@@ -63,7 +63,7 @@ export function TaskForm({ task }: TaskFormProps) {
 
     startTransition(async () => {
       const data = { ...values, userId: user.uid };
-      const result = task ? await updateTask(task.id, data) : await addTask(data);
+      const result = task ? await updateTask(firestore, task.id, data) : await addTask(firestore, data);
 
       if (result?.error) {
         toast({ variant: 'destructive', title: 'Error', description: result.error });
