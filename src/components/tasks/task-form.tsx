@@ -20,10 +20,10 @@ import { addTask, updateTask } from '@/lib/actions';
 import { suggestDeadline } from '@/ai/flows/ai-suggest-deadline';
 import { useState, useTransition } from 'react';
 import type { Task } from '@/types/task';
-import { collection, getDocs, query, where, limit, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, limit, orderBy, Timestamp } from 'firebase/firestore';
 
 
-type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date };
+type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date | Timestamp };
 
 interface TaskFormProps {
   task?: TaskWithDate;
@@ -36,6 +36,20 @@ const formSchema = z.object({
   priority: z.enum(['low', 'medium', 'high']),
 });
 
+// Helper to convert various date formats to a JS Date object
+const getInitialDate = (deadline: Date | Timestamp | undefined): Date => {
+  if (!deadline) {
+    return new Date(); // Default for new tasks
+  }
+  // If it's a Firestore Timestamp, convert it
+  if (deadline instanceof Timestamp) {
+    return deadline.toDate();
+  }
+  // Otherwise, it's already a Date object
+  return deadline;
+};
+
+
 export function TaskForm({ task }: TaskFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -44,13 +58,12 @@ export function TaskForm({ task }: TaskFormProps) {
   const [isPending, startTransition] = useTransition();
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiReasoning, setAiReasoning] = useState('');
-  const [defaultDate] = useState(() => new Date());
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       taskName: task?.taskName || '',
-      deadline: task?.deadline || defaultDate,
+      deadline: getInitialDate(task?.deadline),
       status: task?.status || 'todo',
       priority: task?.priority || 'medium',
     },
@@ -80,7 +93,7 @@ export function TaskForm({ task }: TaskFormProps) {
   };
 
   const handleAiSuggestDeadline = async () => {
-    if (!user) return;
+    if (!user || !firestore) return;
     const taskName = form.getValues('taskName');
     if (!taskName) {
       form.setError('taskName', { message: 'Please enter a task name first.' });
@@ -100,7 +113,9 @@ export function TaskForm({ task }: TaskFormProps) {
       const querySnapshot = await getDocs(q);
       const historicalTasks = querySnapshot.docs.map(doc => {
         const data = doc.data();
-        return `${data.taskName}: ${format(data.deadline.toDate(), 'yyyy-MM-dd')}`;
+        const deadline = data.deadline as Timestamp;
+        const dateStr = format(deadline.toDate(), 'yyyy-MM-dd');
+        return `${data.taskName}: ${dateStr}`;
       });
       const historicalData = historicalTasks.join('\n') || 'No historical data available.';
 
@@ -181,7 +196,7 @@ export function TaskForm({ task }: TaskFormProps) {
                         />
                       </PopoverContent>
                     </Popover>
-                    <Button type="button" variant="outline" onClick={handleAiSuggestDeadline} disabled={isAiLoading}>
+                    <Button type="button" variant="outline" onClick={handleAiSuggestDeadline} disabled={isAiLoading || !firestore}>
                       {isAiLoading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
