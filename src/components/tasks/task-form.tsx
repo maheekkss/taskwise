@@ -18,17 +18,11 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { addTask, updateTask } from '@/lib/actions';
 import { suggestDeadline } from '@/ai/flows/ai-suggest-deadline';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import type { Task } from '@/types/task';
 import { collection, getDocs, query, where, limit, orderBy, Timestamp } from 'firebase/firestore';
 
-
-type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date | Timestamp };
-
-interface TaskFormProps {
-  task?: TaskWithDate;
-}
-
+// The form schema now expects a JS Date object for the deadline
 const formSchema = z.object({
   taskName: z.string().min(2, { message: 'Task name must be at least 2 characters.' }).max(100),
   deadline: z.date({ required_error: 'A deadline is required.' }),
@@ -36,19 +30,12 @@ const formSchema = z.object({
   priority: z.enum(['low', 'medium', 'high']),
 });
 
-// Helper to convert various date formats to a JS Date object
-const getInitialDate = (deadline: Date | Timestamp | undefined): Date => {
-  if (!deadline) {
-    return new Date(); // Default for new tasks
-  }
-  // If it's a Firestore Timestamp, convert it
-  if (deadline instanceof Timestamp) {
-    return deadline.toDate();
-  }
-  // Otherwise, it's already a Date object
-  return deadline;
-};
+type FormValues = z.infer<typeof formSchema>;
 
+// The component prop still accepts a Task with a Timestamp
+interface TaskFormProps {
+  task?: Omit<Task, 'deadline'> & { deadline: Timestamp };
+}
 
 export function TaskForm({ task }: TaskFormProps) {
   const router = useRouter();
@@ -59,17 +46,32 @@ export function TaskForm({ task }: TaskFormProps) {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiReasoning, setAiReasoning] = useState('');
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  // 1. Initialize form with stable default values
+  const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      taskName: task?.taskName || '',
-      deadline: getInitialDate(task?.deadline),
-      status: task?.status || 'todo',
-      priority: task?.priority || 'medium',
+      taskName: '',
+      deadline: new Date(),
+      status: 'todo',
+      priority: 'medium',
     },
   });
+  
+  // 2. Use useEffect to reset the form when the task prop changes (for editing)
+  useEffect(() => {
+    if (task) {
+      form.reset({
+        taskName: task.taskName,
+        // Ensure the timestamp is converted to a Date for the form
+        deadline: task.deadline.toDate(),
+        status: task.status,
+        priority: task.priority,
+      });
+    }
+  }, [task, form]);
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+
+  const onSubmit = (values: FormValues) => {
     if (!user) {
       toast({ variant: 'destructive', title: 'Authentication Error', description: 'You must be logged in.' });
       return;
@@ -226,7 +228,7 @@ export function TaskForm({ task }: TaskFormProps) {
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select a status" />
-                        </SelectTrigger>
+                        </Trigger>
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="todo">To Do</SelectItem>
@@ -249,7 +251,7 @@ export function TaskForm({ task }: TaskFormProps) {
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select a priority" />
-                        </SelectTrigger>
+                        </Trigger>
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="low">Low</SelectItem>

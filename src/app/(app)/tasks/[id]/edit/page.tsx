@@ -11,13 +11,13 @@ import { TaskForm } from '@/components/tasks/task-form';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type TaskWithDate = Omit<Task, 'deadline'> & { deadline: Date };
+type TaskWithTimestamp = Omit<Task, 'deadline'> & { deadline: Timestamp };
 
 export default function EditTaskPage({ params }: { params: { id: string } }) {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const router = useRouter();
-  const [task, setTask] = useState<TaskWithDate | null>(null);
+  const [task, setTask] = useState<TaskWithTimestamp | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,15 +39,11 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
           return;
         }
         
+        // Keep the task data with the original Timestamp
         const taskData = { id: taskDoc.id, ...taskDoc.data() } as Task;
         
-        // Convert Firestore Timestamp to JS Date object
-        const deadlineDate = (taskData.deadline as unknown as Timestamp).toDate();
+        setTask(taskData as TaskWithTimestamp);
 
-        setTask({
-          ...taskData,
-          deadline: deadlineDate,
-        });
       } catch (e) {
         console.error(e);
         setError("Failed to load task.");
@@ -93,7 +89,7 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
   }
 
   if (!task) {
-    // This can happen briefly before notFound() redirects
+    // This can happen briefly before notFound() redirects or if loading fails
     return null;
   }
 
