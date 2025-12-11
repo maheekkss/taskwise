@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, Timestamp } from 'firebase/firestore';
 import { notFound, useRouter } from 'next/navigation';
 import { ChevronLeft, AlertTriangle } from 'lucide-react';
 import { useUser, useFirestore } from '@/firebase';
@@ -22,13 +22,14 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isUserLoading) return;
+    if (isUserLoading || !firestore) return;
     if (!user) {
       router.push('/login');
       return;
     }
 
     const fetchTask = async () => {
+      setLoading(true);
       try {
         const taskDocRef = doc(firestore, 'users', user.uid, 'tasks', params.id);
         const taskDoc = await getDoc(taskDocRef);
@@ -39,11 +40,14 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
         }
         
         const taskData = { id: taskDoc.id, ...taskDoc.data() } as Task;
-        const taskWithDate = {
+        
+        // Convert Firestore Timestamp to JS Date object
+        const deadlineDate = (taskData.deadline as unknown as Timestamp).toDate();
+
+        setTask({
           ...taskData,
-          deadline: taskData.deadline.toDate(),
-        };
-        setTask(taskWithDate);
+          deadline: deadlineDate,
+        });
       } catch (e) {
         console.error(e);
         setError("Failed to load task.");
@@ -89,7 +93,8 @@ export default function EditTaskPage({ params }: { params: { id: string } }) {
   }
 
   if (!task) {
-    notFound();
+    // This can happen briefly before notFound() redirects
+    return null;
   }
 
   return (
